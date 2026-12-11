@@ -1,0 +1,1334 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>強哥小工具｜N字攻擊目標</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & Noto Sans TC -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '"Noto Sans TC"', 'system-ui', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    /* 專業看盤等寬數字對齊 */
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    /* 移除數字輸入框預設上下箭頭 */
+    input::-webkit-outer-spin-button,
+    input::-webkit-inner-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type="number"] {
+      -moz-appearance: textfield;
+    }
+    /* 隱藏捲軸但保留捲動功能 */
+    body {
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior-y: none;
+    }
+    /* 輕量 Toast 動畫 */
+    @keyframes toastIn {
+      from {
+        opacity: 0;
+        transform: translate(-50%, 16px) scale(0.95);
+      }
+      to {
+        opacity: 1;
+        transform: translate(-50%, 0) scale(1);
+      }
+    }
+    .toast-show {
+      animation: toastIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 font-sans antialiased min-h-screen selection:bg-slate-700 selection:text-white">
+  <!-- 主容器：手機優先單欄置中排版 -->
+  <div class="max-w-[480px] mx-auto min-h-screen flex flex-col bg-slate-950 shadow-2xl shadow-black/60 border-x border-slate-900/80 pb-8">
+
+    <!-- 頂部固定區 (Sticky Header + Segmented Control) -->
+    <header class="sticky top-0 z-30 bg-slate-950/90 backdrop-blur-md border-b border-slate-800/80 px-4 pt-3 pb-3">
+      <div class="flex items-center justify-between mb-3">
+        <div class="flex items-center gap-2">
+          <span id="headerBadge" class="w-2.5 h-2.5 rounded-full bg-rose-500 shadow-[0_0_8px_rgba(244,63,94,0.8)] transition-colors duration-300"></span>
+          <h1 class="text-base font-bold tracking-tight text-slate-100">
+            強哥小工具 <span class="text-slate-500 font-normal mx-0.5">|</span> <span class="text-slate-200">N字攻擊目標</span>
+          </h1>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <!-- 頂部快捷截圖按鈕 -->
+          <button
+            id="btnHeaderScreenshot"
+            type="button"
+            title="一鍵截圖"
+            class="h-7 px-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 hover:text-white text-xs font-semibold flex items-center gap-1 transition-colors cursor-pointer"
+          >
+            <span>📸</span>
+            <span class="hidden sm:inline">截圖</span>
+          </button>
+          <!-- 顯示位數切換 -->
+          <div class="inline-flex items-center bg-slate-900 border border-slate-800 rounded-lg p-0.5 text-xs" role="group" aria-label="顯示位數">
+            <button type="button" data-decimals="0" class="decimal-btn px-2 py-1 rounded-md font-medium transition-colors">整數</button>
+            <button type="button" data-decimals="1" class="decimal-btn px-2 py-1 rounded-md font-medium transition-colors">1位</button>
+            <button type="button" data-decimals="2" class="decimal-btn px-2 py-1 rounded-md font-medium transition-colors">2位</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 大型分段切換開關 (Segmented Control) -->
+      <div class="grid grid-cols-2 gap-1.5 p-1 bg-slate-900 rounded-2xl border border-slate-800/90">
+        <button
+          id="btnModeUp"
+          type="button"
+          class="min-h-[48px] rounded-xl font-bold text-sm sm:text-base flex items-center justify-center gap-1.5 transition-all duration-200 cursor-pointer"
+        >
+          <span>📈</span>
+          <span>上N攻擊</span>
+        </button>
+        <button
+          id="btnModeDown"
+          type="button"
+          class="min-h-[48px] rounded-xl font-bold text-sm sm:text-base flex items-center justify-center gap-1.5 transition-all duration-200 cursor-pointer"
+        >
+          <span>📉</span>
+          <span>下N攻擊</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- 主要內容區 -->
+    <main class="flex-1 px-4 pt-4 space-y-4">
+
+      <!-- 輸入卡片區 -->
+      <section class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 shadow-lg shadow-black/20">
+        <div class="grid grid-cols-2 gap-3">
+          <!-- 輸入前高 -->
+          <div>
+            <label for="inputHigh" class="block text-xs font-semibold text-slate-400 mb-1.5 pl-1">
+              輸入前高 (H)
+            </label>
+            <input
+              id="inputHigh"
+              type="text"
+              inputmode="decimal"
+              autocomplete="off"
+              placeholder="例如 50264"
+              class="w-full min-h-[48px] px-3.5 bg-slate-950 border border-slate-700/80 rounded-xl text-lg font-bold text-white tabular-nums placeholder:text-slate-600 focus:outline-none focus:ring-2 transition-all"
+            />
+          </div>
+          <!-- 輸入前低 -->
+          <div>
+            <label for="inputLow" class="block text-xs font-semibold text-slate-400 mb-1.5 pl-1">
+              輸入前低 (L)
+            </label>
+            <input
+              id="inputLow"
+              type="text"
+              inputmode="decimal"
+              autocomplete="off"
+              placeholder="例如 47630"
+              class="w-full min-h-[48px] px-3.5 bg-slate-950 border border-slate-700/80 rounded-xl text-lg font-bold text-white tabular-nums placeholder:text-slate-600 focus:outline-none focus:ring-2 transition-all"
+            />
+          </div>
+        </div>
+
+        <!-- 波段點數差 & 漲跌幅資訊列 -->
+        <div id="diffInfoBar" class="mt-3 px-3 py-2.5 bg-slate-950/70 border border-slate-800/80 rounded-xl flex items-center justify-between text-xs sm:text-sm">
+          <span class="text-slate-400 font-medium">波段點數差 (H - L)</span>
+          <div class="flex items-center gap-2 tabular-nums font-bold">
+            <span id="diffValue" class="text-slate-100">--</span>
+            <span id="diffPercent" class="px-1.5 py-0.5 rounded-md text-xs font-semibold bg-slate-800 text-slate-300">--%</span>
+          </div>
+        </div>
+
+        <!-- 警告提示 (前高 <= 前低 或無效數值) -->
+        <div id="warningBox" class="hidden mt-3 px-3.5 py-2.5 bg-amber-500/10 border border-amber-500/40 rounded-xl flex items-center justify-between gap-2 text-amber-300 text-xs sm:text-sm font-medium">
+          <div class="flex items-center gap-2">
+            <svg class="w-4 h-4 shrink-0 text-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+            </svg>
+            <span id="warningText">請確認「前高」必須大於「前低」才能計算目標。</span>
+          </div>
+          <button
+            id="btnSwap"
+            type="button"
+            class="hidden shrink-0 px-2.5 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-200 text-xs font-bold active:scale-95 transition-all cursor-pointer"
+          >
+            ⇅ 對調數值
+          </button>
+        </div>
+
+        <!-- 主要操作按鈕列：一鍵截圖 & 複製全部文字 -->
+        <div class="mt-3 grid grid-cols-2 gap-2">
+          <button
+            id="btnScreenshot"
+            type="button"
+            class="min-h-[48px] rounded-xl font-bold text-sm text-white flex items-center justify-center gap-1.5 shadow-md active:scale-[0.98] transition-all cursor-pointer bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-500 hover:to-blue-500"
+          >
+            <span>📸</span>
+            <span>一鍵截圖</span>
+          </button>
+          <button
+            id="btnCopyAll"
+            type="button"
+            class="min-h-[48px] rounded-xl font-bold text-sm text-white flex items-center justify-center gap-1.5 shadow-md active:scale-[0.98] transition-all cursor-pointer"
+          >
+            <span>📋</span>
+            <span>複製全部文字</span>
+          </button>
+        </div>
+
+        <!-- 次要工具列：清空 & 帶入預設範例 -->
+        <div class="mt-2 grid grid-cols-2 gap-2">
+          <button
+            id="btnClear"
+            type="button"
+            class="min-h-[40px] rounded-xl bg-slate-800/80 hover:bg-slate-700/80 active:scale-[0.98] text-slate-300 font-semibold text-xs flex items-center justify-center gap-1.5 border border-slate-700/60 transition-all cursor-pointer"
+          >
+            <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+            </svg>
+            <span>清空數值</span>
+          </button>
+          <button
+            id="btnResetSample"
+            type="button"
+            class="min-h-[40px] rounded-xl bg-slate-800/80 hover:bg-slate-700/80 active:scale-[0.98] text-slate-300 font-semibold text-xs flex items-center justify-center gap-1.5 border border-slate-700/60 transition-all cursor-pointer"
+          >
+            <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+            <span>帶入預設範例</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- 視覺化 N 字動態示意圖 (SVG) -->
+      <section class="bg-slate-900/60 border border-slate-800/80 rounded-2xl px-4 py-3">
+        <div class="flex items-center justify-between mb-1.5">
+          <span id="diagramTitle" class="text-xs font-bold text-slate-400 tracking-wide">上N 攻擊波段示意圖 (A→B→C)</span>
+          <span class="text-[11px] text-slate-500">點擊下方數值可單獨複製</span>
+        </div>
+        <div id="svgContainer" class="w-full h-[108px] flex items-center justify-center">
+          <!-- SVG 由 JS 動態渲染 -->
+        </div>
+      </section>
+
+      <!-- 計算結果區 -->
+      <section id="resultsContainer" class="space-y-4">
+        <!-- 結果卡片由 JS 動態渲染 -->
+      </section>
+
+    </main>
+
+    <!-- 頁尾說明 -->
+    <footer class="mt-6 px-4 text-center text-[11px] text-slate-500">
+      數值依原始 Excel 公式即時運算，僅供技術分析參考
+    </footer>
+  </div>
+
+  <!-- 一鍵截圖預覽彈窗 (Modal) -->
+  <div
+    id="screenshotModal"
+    class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/80 backdrop-blur-sm p-0 sm:p-4"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="modalTitle"
+  >
+    <div class="w-full max-w-[460px] max-h-[92vh] bg-slate-900 border-t sm:border border-slate-700/80 rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden">
+      <!-- 彈窗標題列 -->
+      <div class="flex items-center justify-between px-5 py-3.5 border-b border-slate-800 shrink-0">
+        <div>
+          <h3 id="modalTitle" class="text-base font-bold text-white flex items-center gap-1.5">
+            <span>📸</span>
+            <span>N字戰報圖卡已產生</span>
+          </h3>
+          <p class="text-[11px] text-slate-400 mt-0.5">📱 手機用戶可「長按下方圖片」直接儲存至相簿</p>
+        </div>
+        <button
+          id="btnCloseModal"
+          type="button"
+          class="w-9 h-9 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+          aria-label="關閉預覽"
+        >
+          <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- 圖片預覽區 -->
+      <div class="flex-1 overflow-y-auto p-4 bg-slate-950/70 flex justify-center">
+        <img
+          id="screenshotPreviewImg"
+          src=""
+          alt="強哥小工具 N字攻擊目標戰報圖"
+          class="w-full max-w-[380px] h-auto rounded-2xl border border-slate-800 shadow-xl select-auto"
+        />
+      </div>
+
+      <!-- 彈窗操作按鈕列 -->
+      <div class="p-4 border-t border-slate-800 bg-slate-900 shrink-0 space-y-2">
+        <div class="grid grid-cols-2 gap-2">
+          <button
+            id="btnDownloadImg"
+            type="button"
+            class="min-h-[48px] rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-500 hover:to-blue-500 text-white font-bold text-sm flex items-center justify-center gap-1.5 shadow-md active:scale-[0.98] transition-all cursor-pointer"
+          >
+            <span>⬇️</span>
+            <span>下載圖片</span>
+          </button>
+          <button
+            id="btnShareImg"
+            type="button"
+            class="hidden min-h-[48px] rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm flex items-center justify-center gap-1.5 shadow-md active:scale-[0.98] transition-all cursor-pointer"
+          >
+            <span>📤</span>
+            <span>分享圖片</span>
+          </button>
+          <button
+            id="btnCopyImg"
+            type="button"
+            class="hidden min-h-[48px] rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-100 font-bold text-sm flex items-center justify-center gap-1.5 active:scale-[0.98] transition-all cursor-pointer"
+          >
+            <span>📋</span>
+            <span>複製圖片</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 輕量 Toast 提示 -->
+  <div
+    id="toast"
+    class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-full bg-slate-800/95 border border-slate-700 text-white text-sm font-semibold shadow-xl shadow-black/50 flex items-center gap-2 pointer-events-none"
+  >
+    <svg class="w-4 h-4 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+      <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+    </svg>
+    <span id="toastMessage">已複製</span>
+  </div>
+
+  <script>
+    /**
+     * 強哥小工具｜N字攻擊目標
+     * 核心狀態管理、公式計算、SVG 繪製與剪貼簿處理
+     */
+    (function () {
+      const STORAGE_KEY = 'qiangge_n_wave_tool_v1';
+
+      // 預設狀態（與原 Excel 試算表一致）
+      const DEFAULT_STATE = {
+        mode: 'up', // 'up' (上N攻擊) | 'down' (下N攻擊)
+        decimals: 0, // 0 (整數), 1, 2
+        up: { high: '50264', low: '47630' },
+        down: { high: '37588', low: '36552' },
+      };
+
+      // 載入 localStorage 狀態
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return JSON.parse(JSON.stringify(DEFAULT_STATE));
+          const parsed = JSON.parse(raw);
+          return {
+            mode: parsed.mode === 'down' ? 'down' : 'up',
+            decimals: [0, 1, 2].includes(parsed.decimals) ? parsed.decimals : 0,
+            up: {
+              high: parsed.up && typeof parsed.up.high === 'string' ? parsed.up.high : DEFAULT_STATE.up.high,
+              low: parsed.up && typeof parsed.up.low === 'string' ? parsed.up.low : DEFAULT_STATE.up.low,
+            },
+            down: {
+              high: parsed.down && typeof parsed.down.high === 'string' ? parsed.down.high : DEFAULT_STATE.down.high,
+              low: parsed.down && typeof parsed.down.low === 'string' ? parsed.down.low : DEFAULT_STATE.down.low,
+            },
+          };
+        } catch (e) {
+          return JSON.parse(JSON.stringify(DEFAULT_STATE));
+        }
+      }
+
+      // 儲存狀態至 localStorage
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (e) {
+          // 忽略無痕模式或空間不足錯誤
+        }
+      }
+
+      let state = loadState();
+      let toastTimer = null;
+      let latestCapture = null; // 暫存最新產生的截圖 { dataUrl, blob, filename }
+
+      // DOM 元素參照
+      const el = {
+        headerBadge: document.getElementById('headerBadge'),
+        btnHeaderScreenshot: document.getElementById('btnHeaderScreenshot'),
+        btnModeUp: document.getElementById('btnModeUp'),
+        btnModeDown: document.getElementById('btnModeDown'),
+        decimalBtns: document.querySelectorAll('.decimal-btn'),
+        inputHigh: document.getElementById('inputHigh'),
+        inputLow: document.getElementById('inputLow'),
+        diffValue: document.getElementById('diffValue'),
+        diffPercent: document.getElementById('diffPercent'),
+        warningBox: document.getElementById('warningBox'),
+        warningText: document.getElementById('warningText'),
+        btnSwap: document.getElementById('btnSwap'),
+        btnClear: document.getElementById('btnClear'),
+        btnResetSample: document.getElementById('btnResetSample'),
+        btnScreenshot: document.getElementById('btnScreenshot'),
+        btnCopyAll: document.getElementById('btnCopyAll'),
+        diagramTitle: document.getElementById('diagramTitle'),
+        svgContainer: document.getElementById('svgContainer'),
+        resultsContainer: document.getElementById('resultsContainer'),
+        screenshotModal: document.getElementById('screenshotModal'),
+        screenshotPreviewImg: document.getElementById('screenshotPreviewImg'),
+        btnCloseModal: document.getElementById('btnCloseModal'),
+        btnDownloadImg: document.getElementById('btnDownloadImg'),
+        btnShareImg: document.getElementById('btnShareImg'),
+        btnCopyImg: document.getElementById('btnCopyImg'),
+        toast: document.getElementById('toast'),
+        toastMessage: document.getElementById('toastMessage'),
+      };
+
+      // 數字格式化（支援整數四捨五入與指定小數位數）
+      function formatNumber(num, decimals = state.decimals) {
+        if (!Number.isFinite(num)) return '--';
+        // 避免浮點數誤差 (例如 -0)
+        const factor = Math.pow(10, decimals);
+        const rounded = Math.round((num + Number.EPSILON) * factor) / factor;
+        const safeNum = Object.is(rounded, -0) ? 0 : rounded;
+        return safeNum.toFixed(decimals);
+      }
+
+      // 格式化帶千分位顯示（純視覺用，複製時仍用純數字）
+      function formatDisplay(num, decimals = state.decimals) {
+        if (!Number.isFinite(num)) return '--';
+        const fixed = formatNumber(num, decimals);
+        const parts = fixed.split('.');
+        parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+        return parts.join('.');
+      }
+
+      // 顯示輕量 Toast 通知
+      function showToast(msg) {
+        el.toastMessage.textContent = msg;
+        el.toast.classList.remove('hidden', 'toast-show');
+        // 強制 reflow 重啟動畫
+        void el.toast.offsetWidth;
+        el.toast.classList.add('toast-show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          el.toast.classList.add('hidden');
+          el.toast.classList.remove('toast-show');
+        }, 1600);
+      }
+
+      // 相容 iFrame 的剪貼簿複製函式 (使用 document.execCommand('copy'))
+      function copyToClipboard(text, toastLabel = '已複製') {
+        try {
+          const textarea = document.createElement('textarea');
+          textarea.value = text;
+          textarea.setAttribute('readonly', '');
+          textarea.style.position = 'fixed';
+          textarea.style.top = '-9999px';
+          textarea.style.left = '-9999px';
+          document.body.appendChild(textarea);
+          textarea.select();
+          textarea.setSelectionRange(0, text.length);
+          const success = document.execCommand('copy');
+          document.body.removeChild(textarea);
+          if (success) {
+            showToast(toastLabel);
+          } else {
+            showToast('複製失敗，請手動選取');
+          }
+        } catch (err) {
+          showToast('複製失敗，請手動選取');
+        }
+      }
+
+      // 解析輸入數值（允許逗號與空白）
+      function parseInput(str) {
+        if (typeof str !== 'string') return NaN;
+        const cleaned = str.replace(/,/g, '').trim();
+        if (cleaned === '') return NaN;
+        return Number(cleaned);
+      }
+
+      // 計算目前模式的所有目標與支撐壓力數值
+      function calculateResults(mode, H, L) {
+        const D = H - L;
+        if (mode === 'up') {
+          return [
+            {
+              title: '目標（C段上攻）',
+              subtitle: '向上滿足點',
+              accent: 'rose',
+              rows: [
+                { ratio: '2.000', value: L + D * 2, highlight: null, tag: null },
+                { ratio: '1.809', value: L + D * 1.809, highlight: null, tag: null },
+                { ratio: '1.618', value: L + D * 1.618, highlight: 'green', tag: '重點滿足' },
+                { ratio: '1.500', value: L + D * 1.5, highlight: null, tag: null },
+                { ratio: '1.382', value: L + D * 1.382, highlight: 'red', tag: '重點目標' },
+                { ratio: '1.191', value: L + D * 1.191, highlight: null, tag: null },
+                { ratio: '1.000 (前高)', value: H, highlight: 'base', tag: null },
+              ],
+            },
+            {
+              title: '拉回（B段支撐）',
+              subtitle: '回測觀察點',
+              accent: 'slate',
+              rows: [
+                { ratio: '0.191', value: H - D * 0.191, highlight: null, tag: null },
+                { ratio: '0.382', value: H - D * 0.382, highlight: 'green', tag: null },
+                { ratio: '0.500', value: H - D * 0.5, highlight: null, tag: null },
+                { ratio: '0.618', value: H - D * 0.618, highlight: 'red', tag: null },
+              ],
+            },
+          ];
+        } else {
+          return [
+            {
+              title: '反彈（B段壓力）',
+              subtitle: '反彈觀察點',
+              accent: 'slate',
+              rows: [
+                { ratio: '0.618', value: L + D * 0.618, highlight: 'red', tag: null },
+                { ratio: '0.500', value: L + D * 0.5, highlight: null, tag: null },
+                { ratio: '0.382', value: L + D * 0.382, highlight: 'green', tag: null },
+                { ratio: '0.191', value: L + D * 0.191, highlight: null, tag: null },
+              ],
+            },
+            {
+              title: '目標（C段下殺）',
+              subtitle: '向下滿足點',
+              accent: 'emerald',
+              rows: [
+                { ratio: '1.000 (前低)', value: L, highlight: 'base', tag: null },
+                { ratio: '1.191', value: H - D * 1.191, highlight: null, tag: null },
+                { ratio: '1.382', value: H - D * 1.382, highlight: 'red', tag: '重點目標' },
+                { ratio: '1.500', value: H - D * 1.5, highlight: null, tag: null },
+                { ratio: '1.618', value: H - D * 1.618, highlight: 'green', tag: '重點滿足' },
+                { ratio: '1.809', value: H - D * 1.809, highlight: null, tag: null },
+                { ratio: '2.000', value: H - D * 2, highlight: null, tag: null },
+              ],
+            },
+          ];
+        }
+      }
+
+      // 繪製動態 N 字折線示意圖 (SVG)
+      function renderDiagram(mode, H, L, isValid) {
+        const highText = isValid ? formatDisplay(H) : (Number.isFinite(H) ? formatDisplay(H) : '前高');
+        const lowText = isValid ? formatDisplay(L) : (Number.isFinite(L) ? formatDisplay(L) : '前低');
+
+        if (mode === 'up') {
+          el.diagramTitle.textContent = '上N 攻擊波段示意圖 (A→B→C 向上)';
+          el.svgContainer.innerHTML = `
+            <svg viewBox="0 0 360 104" class="w-full h-full overflow-visible" aria-label="上N攻擊示意圖">
+              <defs>
+                <linearGradient id="upGrad" x1="0%" y1="100%" x2="100%" y2="0%">
+                  <stop offset="0%" stop-color="#f97316" />
+                  <stop offset="100%" stop-color="#f43f5e" />
+                </linearGradient>
+              </defs>
+              <!-- 參考虛線 -->
+              <line x1="24" y1="84" x2="336" y2="84" stroke="#334155" stroke-dasharray="3 3" stroke-width="1" />
+              <line x1="24" y1="42" x2="336" y2="42" stroke="#334155" stroke-dasharray="3 3" stroke-width="1" />
+              <!-- 上N折線: 低點(A) -> 前高(B) -> 拉回(B段) -> C段上攻 -->
+              <polyline points="42,84 142,42 204,64 312,16" fill="none" stroke="url(#upGrad)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+              <!-- 箭頭 -->
+              <polygon points="316,14 305,13 310,23" fill="#f43f5e" />
+              <!-- 節點圓點 -->
+              <circle cx="42" cy="84" r="4.5" fill="#0f172a" stroke="#f97316" stroke-width="2.5" />
+              <circle cx="142" cy="42" r="4.5" fill="#0f172a" stroke="#fb7185" stroke-width="2.5" />
+              <circle cx="204" cy="64" r="3.5" fill="#0f172a" stroke="#94a3b8" stroke-width="2" />
+              <!-- 文字標籤 -->
+              <text x="42" y="99" text-anchor="middle" fill="#94a3b8" font-size="11" font-weight="600" class="tabular-nums">前低 ${lowText}</text>
+              <text x="142" y="30" text-anchor="middle" fill="#fda4af" font-size="11" font-weight="700" class="tabular-nums">前高 ${highText}</text>
+              <text x="204" y="80" text-anchor="middle" fill="#64748b" font-size="10" font-weight="600">B段拉回</text>
+              <text x="310" y="34" text-anchor="end" fill="#fb7185" font-size="11" font-weight="700">C段目標</text>
+            </svg>
+          `;
+        } else {
+          el.diagramTitle.textContent = '下N 攻擊波段示意圖 (A→B→C 向下)';
+          el.svgContainer.innerHTML = `
+            <svg viewBox="0 0 360 104" class="w-full h-full overflow-visible" aria-label="下N攻擊示意圖">
+              <defs>
+                <linearGradient id="downGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#14b8a6" />
+                  <stop offset="100%" stop-color="#22c55e" />
+                </linearGradient>
+              </defs>
+              <!-- 參考虛線 -->
+              <line x1="24" y1="20" x2="336" y2="20" stroke="#334155" stroke-dasharray="3 3" stroke-width="1" />
+              <line x1="24" y1="62" x2="336" y2="62" stroke="#334155" stroke-dasharray="3 3" stroke-width="1" />
+              <!-- 下N折線: 前高(A) -> 前低(B) -> 反彈(B段) -> C段下殺 -->
+              <polyline points="42,20 142,62 204,40 312,88" fill="none" stroke="url(#downGrad)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+              <!-- 箭頭 -->
+              <polygon points="316,90 310,81 305,91" fill="#22c55e" />
+              <!-- 節點圓點 -->
+              <circle cx="42" cy="20" r="4.5" fill="#0f172a" stroke="#14b8a6" stroke-width="2.5" />
+              <circle cx="142" cy="62" r="4.5" fill="#0f172a" stroke="#4ade80" stroke-width="2.5" />
+              <circle cx="204" cy="40" r="3.5" fill="#0f172a" stroke="#94a3b8" stroke-width="2" />
+              <!-- 文字標籤 -->
+              <text x="42" y="12" text-anchor="middle" fill="#94a3b8" font-size="11" font-weight="600" class="tabular-nums">前高 ${highText}</text>
+              <text x="142" y="80" text-anchor="middle" fill="#86efac" font-size="11" font-weight="700" class="tabular-nums">前低 ${lowText}</text>
+              <text x="204" y="30" text-anchor="middle" fill="#64748b" font-size="10" font-weight="600">B段反彈</text>
+              <text x="310" y="75" text-anchor="end" fill="#4ade80" font-size="11" font-weight="700">C段目標</text>
+            </svg>
+          `;
+        }
+      }
+
+      // 更新頂部與主題配色
+      function updateThemeUI() {
+        const isUp = state.mode === 'up';
+
+        // 頂部狀態燈
+        el.headerBadge.className = isUp
+          ? 'w-2.5 h-2.5 rounded-full bg-rose-500 shadow-[0_0_8px_rgba(244,63,94,0.8)] transition-colors duration-300'
+          : 'w-2.5 h-2.5 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.8)] transition-colors duration-300';
+
+        // Segmented Control 樣式
+        if (isUp) {
+          el.btnModeUp.className = 'min-h-[48px] rounded-xl font-bold text-sm sm:text-base flex items-center justify-center gap-1.5 transition-all duration-200 cursor-pointer bg-gradient-to-r from-rose-600 to-orange-500 text-white shadow-lg shadow-rose-900/40';
+          el.btnModeDown.className = 'min-h-[48px] rounded-xl font-bold text-sm sm:text-base flex items-center justify-center gap-1.5 transition-all duration-200 cursor-pointer text-slate-400 hover:text-slate-200 bg-transparent';
+          el.btnCopyAll.className = 'min-h-[48px] rounded-xl font-bold text-sm text-white flex items-center justify-center gap-1.5 shadow-md active:scale-[0.98] transition-all cursor-pointer bg-gradient-to-r from-rose-600 to-orange-600 hover:from-rose-500 hover:to-orange-500';
+          el.inputHigh.classList.remove('focus:ring-emerald-500/50', 'focus:border-emerald-500');
+          el.inputLow.classList.remove('focus:ring-emerald-500/50', 'focus:border-emerald-500');
+          el.inputHigh.classList.add('focus:ring-rose-500/50', 'focus:border-rose-500');
+          el.inputLow.classList.add('focus:ring-rose-500/50', 'focus:border-rose-500');
+        } else {
+          el.btnModeDown.className = 'min-h-[48px] rounded-xl font-bold text-sm sm:text-base flex items-center justify-center gap-1.5 transition-all duration-200 cursor-pointer bg-gradient-to-r from-emerald-600 to-teal-500 text-white shadow-lg shadow-emerald-900/40';
+          el.btnModeUp.className = 'min-h-[48px] rounded-xl font-bold text-sm sm:text-base flex items-center justify-center gap-1.5 transition-all duration-200 cursor-pointer text-slate-400 hover:text-slate-200 bg-transparent';
+          el.btnCopyAll.className = 'min-h-[48px] rounded-xl font-bold text-sm text-white flex items-center justify-center gap-1.5 shadow-md active:scale-[0.98] transition-all cursor-pointer bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500';
+          el.inputHigh.classList.remove('focus:ring-rose-500/50', 'focus:border-rose-500');
+          el.inputLow.classList.remove('focus:ring-rose-500/50', 'focus:border-rose-500');
+          el.inputHigh.classList.add('focus:ring-emerald-500/50', 'focus:border-emerald-500');
+          el.inputLow.classList.add('focus:ring-emerald-500/50', 'focus:border-emerald-500');
+        }
+
+        // 小數位數按鈕樣式
+        el.decimalBtns.forEach((btn) => {
+          const dec = Number(btn.dataset.decimals);
+          if (dec === state.decimals) {
+            btn.className = 'decimal-btn px-2 py-1 rounded-md font-bold transition-colors bg-slate-700 text-white';
+          } else {
+            btn.className = 'decimal-btn px-2 py-1 rounded-md font-medium transition-colors text-slate-400 hover:text-slate-200';
+          }
+        });
+      }
+
+      // 主渲染函式
+      function render() {
+        updateThemeUI();
+
+        const currentInputs = state[state.mode];
+        if (el.inputHigh.value !== currentInputs.high) {
+          el.inputHigh.value = currentInputs.high;
+        }
+        if (el.inputLow.value !== currentInputs.low) {
+          el.inputLow.value = currentInputs.low;
+        }
+
+        const H = parseInput(currentInputs.high);
+        const L = parseInput(currentInputs.low);
+        const hasBoth = Number.isFinite(H) && Number.isFinite(L);
+        const isValid = hasBoth && H > L;
+
+        // 更新波段點數差與漲跌幅
+        if (isValid) {
+          const D = H - L;
+          const pct = state.mode === 'up' ? (L !== 0 ? (D / L) * 100 : 0) : (H !== 0 ? (D / H) * 100 : 0);
+          el.diffValue.textContent = formatDisplay(D);
+          if (state.mode === 'up') {
+            el.diffPercent.textContent = `漲幅 +${pct.toFixed(2)}%`;
+            el.diffPercent.className = 'px-2 py-0.5 rounded-md text-xs font-semibold bg-rose-500/15 text-rose-400 border border-rose-500/20';
+          } else {
+            el.diffPercent.textContent = `跌幅 -${pct.toFixed(2)}%`;
+            el.diffPercent.className = 'px-2 py-0.5 rounded-md text-xs font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/20';
+          }
+          el.warningBox.classList.add('hidden');
+        } else {
+          el.diffValue.textContent = '--';
+          el.diffPercent.textContent = '--%';
+          el.diffPercent.className = 'px-2 py-0.5 rounded-md text-xs font-semibold bg-slate-800 text-slate-400';
+
+          if (hasBoth && H <= L) {
+            el.warningText.textContent = '「前高」必須大於「前低」，請重新確認。';
+            el.btnSwap.classList.remove('hidden');
+            el.warningBox.classList.remove('hidden');
+          } else if (currentInputs.high.trim() !== '' || currentInputs.low.trim() !== '') {
+            el.warningText.textContent = '請輸入有效的前高與前低數字。';
+            el.btnSwap.classList.add('hidden');
+            el.warningBox.classList.remove('hidden');
+          } else {
+            el.btnSwap.classList.add('hidden');
+            el.warningBox.classList.add('hidden');
+          }
+        }
+
+        // 更新 SVG 示意圖
+        renderDiagram(state.mode, H, L, isValid);
+
+        // 渲染結果列表
+        if (!isValid) {
+          el.resultsContainer.innerHTML = `
+            <div class="bg-slate-900/50 border border-slate-800/80 rounded-2xl p-8 text-center">
+              <p class="text-slate-400 text-sm font-medium">請於上方輸入有效的「前高」與「前低」</p>
+              <p class="text-slate-500 text-xs mt-1">系統將即時計算所有 N 字攻擊目標與支撐壓力</p>
+            </div>
+          `;
+          return;
+        }
+
+        const sections = calculateResults(state.mode, H, L);
+        el.resultsContainer.innerHTML = sections
+          .map((sec) => {
+            const headerDot =
+              sec.accent === 'rose'
+                ? 'bg-rose-500'
+                : sec.accent === 'emerald'
+                ? 'bg-emerald-500'
+                : 'bg-slate-400';
+
+            const rowsHtml = sec.rows
+              .map((row) => {
+                const rawCopyVal = formatNumber(row.value);
+                const displayVal = formatDisplay(row.value);
+
+                // 依重點色標設定樣式 (#22c55e 綠色重點 / #ef4444 紅色重點)
+                let rowBg = 'bg-slate-900/40 hover:bg-slate-800/70 border-slate-800/60';
+                let ratioColor = 'text-slate-300';
+                let valColor = 'text-slate-100';
+                let leftBar = '';
+                let tagHtml = '';
+
+                if (row.highlight === 'green') {
+                  rowBg = 'bg-[#22c55e]/12 hover:bg-[#22c55e]/20 border-[#22c55e]/35';
+                  ratioColor = 'text-[#4ade80] font-bold';
+                  valColor = 'text-[#22c55e] font-extrabold';
+                  leftBar = '<span class="absolute left-0 top-1.5 bottom-1.5 w-1 rounded-r-full bg-[#22c55e]"></span>';
+                  if (row.tag) {
+                    tagHtml = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#22c55e]/20 text-[#4ade80] border border-[#22c55e]/40">${row.tag}</span>`;
+                  }
+                } else if (row.highlight === 'red') {
+                  rowBg = 'bg-[#ef4444]/12 hover:bg-[#ef4444]/20 border-[#ef4444]/35';
+                  ratioColor = 'text-[#f87171] font-bold';
+                  valColor = 'text-[#ef4444] font-extrabold';
+                  leftBar = '<span class="absolute left-0 top-1.5 bottom-1.5 w-1 rounded-r-full bg-[#ef4444]"></span>';
+                  if (row.tag) {
+                    tagHtml = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#ef4444]/20 text-[#f87171] border border-[#ef4444]/40">${row.tag}</span>`;
+                  }
+                } else if (row.highlight === 'base') {
+                  rowBg = 'bg-slate-800/50 hover:bg-slate-800/80 border-slate-700/70';
+                  ratioColor = 'text-slate-200 font-semibold';
+                  valColor = 'text-white font-bold';
+                }
+
+                return `
+                  <button
+                    type="button"
+                    data-copy="${rawCopyVal}"
+                    data-ratio="${row.ratio}"
+                    class="result-row relative w-full min-h-[50px] px-4 py-2.5 flex items-center justify-between rounded-xl border ${rowBg} active:scale-[0.99] transition-all cursor-pointer text-left"
+                  >
+                    ${leftBar}
+                    <div class="flex items-center gap-2">
+                      <span class="text-sm sm:text-base tabular-nums ${ratioColor}">${row.ratio}</span>
+                      ${tagHtml}
+                    </div>
+                    <div class="flex items-center gap-2">
+                      <span class="text-lg sm:text-xl tabular-nums tracking-tight ${valColor}">${displayVal}</span>
+                      <svg class="w-3.5 h-3.5 text-slate-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                      </svg>
+                    </div>
+                  </button>
+                `;
+              })
+              .join('');
+
+            return `
+              <div class="bg-slate-900/70 border border-slate-800 rounded-2xl p-3.5 shadow-lg shadow-black/20">
+                <div class="flex items-center justify-between mb-2.5 px-1">
+                  <div class="flex items-center gap-2">
+                    <span class="w-2 h-2 rounded-full ${headerDot}"></span>
+                    <h2 class="text-sm font-bold text-slate-100">${sec.title}</h2>
+                  </div>
+                  <span class="text-[11px] font-medium text-slate-500">${sec.subtitle}</span>
+                </div>
+                <div class="space-y-2">
+                  ${rowsHtml}
+                </div>
+              </div>
+            `;
+          })
+          .join('');
+      }
+
+      // 事件綁定：切換模式
+      el.btnModeUp.addEventListener('click', () => {
+        if (state.mode !== 'up') {
+          state.mode = 'up';
+          saveState();
+          render();
+        }
+      });
+
+      el.btnModeDown.addEventListener('click', () => {
+        if (state.mode !== 'down') {
+          state.mode = 'down';
+          saveState();
+          render();
+        }
+      });
+
+      // 事件綁定：切換小數位數
+      el.decimalBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.decimals = Number(btn.dataset.decimals);
+          saveState();
+          render();
+        });
+      });
+
+      // 事件綁定：輸入即時更新
+      el.inputHigh.addEventListener('input', (e) => {
+        state[state.mode].high = e.target.value;
+        saveState();
+        render();
+      });
+
+      el.inputLow.addEventListener('input', (e) => {
+        state[state.mode].low = e.target.value;
+        saveState();
+        render();
+      });
+
+      // 事件綁定：清空目前模式輸入
+      el.btnClear.addEventListener('click', () => {
+        state[state.mode].high = '';
+        state[state.mode].low = '';
+        saveState();
+        render();
+        el.inputHigh.focus();
+      });
+
+      // 事件綁定：帶入預設範例
+      el.btnResetSample.addEventListener('click', () => {
+        state[state.mode].high = DEFAULT_STATE[state.mode].high;
+        state[state.mode].low = DEFAULT_STATE[state.mode].low;
+        saveState();
+        render();
+        showToast('已帶入預設範例數值');
+      });
+
+      // 事件綁定：對調前高與前低
+      el.btnSwap.addEventListener('click', () => {
+        const temp = state[state.mode].high;
+        state[state.mode].high = state[state.mode].low;
+        state[state.mode].low = temp;
+        saveState();
+        render();
+        showToast('已對調前高與前低');
+      });
+
+      // --- 原生 HTML5 Canvas 高解析度戰報圖卡繪製 ---
+      function drawRoundedRect(ctx, x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.lineTo(x + w - r, y);
+        ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+        ctx.lineTo(x + w, y + h - r);
+        ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+        ctx.lineTo(x + r, y + h);
+        ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+        ctx.lineTo(x, y + r);
+        ctx.quadraticCurveTo(x, y, x + r, y);
+        ctx.closePath();
+      }
+
+      async function generateReportImage() {
+        const currentInputs = state[state.mode];
+        const H = parseInput(currentInputs.high);
+        const L = parseInput(currentInputs.low);
+        if (!Number.isFinite(H) || !Number.isFinite(L) || H <= L) {
+          showToast('請先輸入有效的前高與前低');
+          return;
+        }
+
+        const isUp = state.mode === 'up';
+        const D = H - L;
+        const pct = isUp ? (L !== 0 ? (D / L) * 100 : 0) : (H !== 0 ? (D / H) * 100 : 0);
+        const sections = calculateResults(state.mode, H, L);
+
+        // 2x Retina 高解析度畫布設定
+        const scale = 2;
+        const width = 440;
+        const pad = 20;
+
+        // 動態計算畫布總高度
+        let totalRows = 0;
+        sections.forEach((s) => (totalRows += s.rows.length));
+        const headerH = 74;
+        const summaryH = 88;
+        const diagramH = 112;
+        const sectionsH = sections.length * 46 + totalRows * 42 + sections.length * 16;
+        const footerH = 42;
+        const height = pad + headerH + 14 + summaryH + 14 + diagramH + 16 + sectionsH + footerH;
+
+        const canvas = document.createElement('canvas');
+        canvas.width = width * scale;
+        canvas.height = height * scale;
+        const ctx = canvas.getContext('2d');
+        ctx.scale(scale, scale);
+
+        const fontSans = 'Inter, "Noto Sans TC", -apple-system, BlinkMacSystemFont, sans-serif';
+
+        // 1. 背景底色
+        ctx.fillStyle = '#020617'; // slate-950
+        ctx.fillRect(0, 0, width, height);
+
+        // 頂部漸層裝飾條
+        const topGrad = ctx.createLinearGradient(0, 0, width, 0);
+        if (isUp) {
+          topGrad.addColorStop(0, '#e11d48');
+          topGrad.addColorStop(1, '#f97316');
+        } else {
+          topGrad.addColorStop(0, '#059669');
+          topGrad.addColorStop(1, '#14b8a6');
+        }
+        ctx.fillStyle = topGrad;
+        ctx.fillRect(0, 0, width, 5);
+
+        let curY = pad + 6;
+
+        // 2. 標題區
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = `800 18px ${fontSans}`;
+        ctx.textAlign = 'left';
+        ctx.fillText('強哥小工具｜N字攻擊目標', pad, curY + 20);
+
+        // 模式徽章
+        const badgeText = isUp ? '📈 上N攻擊' : '📉 下N攻擊';
+        const badgeW = 94;
+        const badgeH = 28;
+        drawRoundedRect(ctx, width - pad - badgeW, curY, badgeW, badgeH, 14);
+        ctx.fillStyle = isUp ? 'rgba(244, 63, 94, 0.2)' : 'rgba(16, 185, 129, 0.2)';
+        ctx.fill();
+        ctx.strokeStyle = isUp ? 'rgba(244, 63, 94, 0.6)' : 'rgba(16, 185, 129, 0.6)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        ctx.fillStyle = isUp ? '#fda4af' : '#6ee7b7';
+        ctx.font = `700 12px ${fontSans}`;
+        ctx.textAlign = 'center';
+        ctx.fillText(badgeText, width - pad - badgeW / 2, curY + 18);
+
+        // 產圖日期時間
+        const now = new Date();
+        const pad2 = (n) => String(n).padStart(2, '0');
+        const timeStr = `${now.getFullYear()}/${pad2(now.getMonth() + 1)}/${pad2(now.getDate())} ${pad2(now.getHours())}:${pad2(now.getMinutes())}`;
+        ctx.fillStyle = '#64748b';
+        ctx.font = `500 11px ${fontSans}`;
+        ctx.textAlign = 'left';
+        ctx.fillText(`產圖時間：${timeStr}`, pad, curY + 42);
+
+        curY += headerH;
+
+        // 3. 輸入參數摘要卡片
+        drawRoundedRect(ctx, pad, curY, width - pad * 2, summaryH, 14);
+        ctx.fillStyle = '#0f172a';
+        ctx.fill();
+        ctx.strokeStyle = '#1e293b';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        const colW = (width - pad * 2) / 3;
+        const summaryItems = [
+          { label: '前高 (H)', val: formatDisplay(H), color: '#f8fafc' },
+          { label: '前低 (L)', val: formatDisplay(L), color: '#f8fafc' },
+          {
+            label: isUp ? `波段漲幅 +${pct.toFixed(2)}%` : `波段跌幅 -${pct.toFixed(2)}%`,
+            val: formatDisplay(D),
+            color: isUp ? '#fb7185' : '#34d399',
+          },
+        ];
+
+        summaryItems.forEach((item, idx) => {
+          const cx = pad + colW * idx + colW / 2;
+          if (idx > 0) {
+            ctx.beginPath();
+            ctx.moveTo(pad + colW * idx, curY + 16);
+            ctx.lineTo(pad + colW * idx, curY + summaryH - 16);
+            ctx.strokeStyle = '#1e293b';
+            ctx.stroke();
+          }
+          ctx.fillStyle = '#94a3b8';
+          ctx.font = `600 11px ${fontSans}`;
+          ctx.textAlign = 'center';
+          ctx.fillText(item.label, cx, curY + 30);
+
+          ctx.fillStyle = item.color;
+          ctx.font = `800 17px ${fontSans}`;
+          ctx.fillText(item.val, cx, curY + 60);
+        });
+
+        curY += summaryH + 14;
+
+        // 4. N 字走勢示意圖 (繪製於 Canvas)
+        drawRoundedRect(ctx, pad, curY, width - pad * 2, diagramH, 14);
+        ctx.fillStyle = '#0f172a';
+        ctx.fill();
+        ctx.strokeStyle = '#1e293b';
+        ctx.stroke();
+
+        const chartLeft = pad + 36;
+        const chartRight = width - pad - 36;
+        const chartTop = curY + 24;
+        const chartBot = curY + diagramH - 24;
+
+        // 虛線參考線
+        ctx.save();
+        ctx.setLineDash([4, 4]);
+        ctx.strokeStyle = '#334155';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(pad + 18, chartTop + 20);
+        ctx.lineTo(width - pad - 18, chartTop + 20);
+        ctx.moveTo(pad + 18, chartBot);
+        ctx.lineTo(width - pad - 18, chartBot);
+        ctx.stroke();
+        ctx.restore();
+
+        // N 字折線座標
+        const pts = isUp
+          ? [
+              { x: chartLeft, y: chartBot },
+              { x: chartLeft + 105, y: chartTop + 20 },
+              { x: chartLeft + 175, y: chartBot - 20 },
+              { x: chartRight, y: chartTop - 4 },
+            ]
+          : [
+              { x: chartLeft, y: chartTop },
+              { x: chartLeft + 105, y: chartBot - 18 },
+              { x: chartLeft + 175, y: chartTop + 22 },
+              { x: chartRight, y: chartBot + 4 },
+            ];
+
+        ctx.beginPath();
+        ctx.moveTo(pts[0].x, pts[0].y);
+        for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+        ctx.strokeStyle = isUp ? '#f43f5e' : '#10b981';
+        ctx.lineWidth = 3;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.stroke();
+
+        // 節點圓點
+        pts.slice(0, 3).forEach((p, idx) => {
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, 4.5, 0, Math.PI * 2);
+          ctx.fillStyle = '#0f172a';
+          ctx.fill();
+          ctx.strokeStyle = idx === 2 ? '#94a3b8' : isUp ? '#fb7185' : '#34d399';
+          ctx.lineWidth = 2.5;
+          ctx.stroke();
+        });
+
+        // 走勢圖文字標註
+        ctx.font = `700 11px ${fontSans}`;
+        ctx.textAlign = 'center';
+        if (isUp) {
+          ctx.fillStyle = '#94a3b8';
+          ctx.fillText(`前低 ${formatDisplay(L)}`, pts[0].x + 10, pts[0].y + 16);
+          ctx.fillStyle = '#fda4af';
+          ctx.fillText(`前高 ${formatDisplay(H)}`, pts[1].x, pts[1].y - 10);
+          ctx.fillStyle = '#64748b';
+          ctx.fillText('B段拉回', pts[2].x, pts[2].y + 16);
+          ctx.fillStyle = '#fb7185';
+          ctx.textAlign = 'right';
+          ctx.fillText('C段上攻目標 ▲', pts[3].x, pts[3].y + 20);
+        } else {
+          ctx.fillStyle = '#94a3b8';
+          ctx.fillText(`前高 ${formatDisplay(H)}`, pts[0].x + 10, pts[0].y - 8);
+          ctx.fillStyle = '#6ee7b7';
+          ctx.fillText(`前低 ${formatDisplay(L)}`, pts[1].x, pts[1].y + 16);
+          ctx.fillStyle = '#64748b';
+          ctx.fillText('B段反彈', pts[2].x, pts[2].y - 10);
+          ctx.fillStyle = '#34d399';
+          ctx.textAlign = 'right';
+          ctx.fillText('C段下殺目標 ▼', pts[3].x, pts[3].y - 12);
+        }
+
+        curY += diagramH + 16;
+
+        // 5. 目標與拉回／反彈數據表
+        sections.forEach((sec) => {
+          const cardH = 42 + sec.rows.length * 42 + 8;
+          drawRoundedRect(ctx, pad, curY, width - pad * 2, cardH, 14);
+          ctx.fillStyle = '#0f172a';
+          ctx.fill();
+          ctx.strokeStyle = '#1e293b';
+          ctx.lineWidth = 1;
+          ctx.stroke();
+
+          // 區塊標題
+          const dotColor = sec.accent === 'rose' ? '#f43f5e' : sec.accent === 'emerald' ? '#10b981' : '#94a3b8';
+          ctx.beginPath();
+          ctx.arc(pad + 18, curY + 22, 4, 0, Math.PI * 2);
+          ctx.fillStyle = dotColor;
+          ctx.fill();
+
+          ctx.fillStyle = '#f1f5f9';
+          ctx.font = `700 13px ${fontSans}`;
+          ctx.textAlign = 'left';
+          ctx.fillText(sec.title, pad + 30, curY + 26);
+
+          ctx.fillStyle = '#64748b';
+          ctx.font = `500 11px ${fontSans}`;
+          ctx.textAlign = 'right';
+          ctx.fillText(sec.subtitle, width - pad - 14, curY + 26);
+
+          let rowY = curY + 42;
+          sec.rows.forEach((row) => {
+            const rx = pad + 12;
+            const rw = width - pad * 2 - 24;
+            const rh = 36;
+
+            drawRoundedRect(ctx, rx, rowY, rw, rh, 9);
+            if (row.highlight === 'green') {
+              ctx.fillStyle = 'rgba(34, 197, 94, 0.14)';
+              ctx.fill();
+              ctx.strokeStyle = 'rgba(34, 197, 94, 0.45)';
+              ctx.stroke();
+              // 左側綠色重點條
+              ctx.fillStyle = '#22c55e';
+              ctx.fillRect(rx, rowY + 6, 3.5, rh - 12);
+            } else if (row.highlight === 'red') {
+              ctx.fillStyle = 'rgba(239, 68, 68, 0.14)';
+              ctx.fill();
+              ctx.strokeStyle = 'rgba(239, 68, 68, 0.45)';
+              ctx.stroke();
+              // 左側紅色重點條
+              ctx.fillStyle = '#ef4444';
+              ctx.fillRect(rx, rowY + 6, 3.5, rh - 12);
+            } else if (row.highlight === 'base') {
+              ctx.fillStyle = 'rgba(30, 41, 59, 0.7)';
+              ctx.fill();
+              ctx.strokeStyle = '#334155';
+              ctx.stroke();
+            } else {
+              ctx.fillStyle = 'rgba(15, 23, 42, 0.6)';
+              ctx.fill();
+              ctx.strokeStyle = '#1e293b';
+              ctx.stroke();
+            }
+
+            // 倍率文字
+            ctx.textAlign = 'left';
+            ctx.font = row.highlight ? `700 13px ${fontSans}` : `600 13px ${fontSans}`;
+            ctx.fillStyle =
+              row.highlight === 'green'
+                ? '#4ade80'
+                : row.highlight === 'red'
+                ? '#f87171'
+                : row.highlight === 'base'
+                ? '#e2e8f0'
+                : '#cbd5e1';
+            ctx.fillText(row.ratio, rx + 14, rowY + 23);
+
+            // 重點標籤
+            if (row.tag) {
+              const tagX = rx + 68;
+              drawRoundedRect(ctx, tagX, rowY + 9, 54, 18, 9);
+              ctx.fillStyle = row.highlight === 'green' ? 'rgba(34, 197, 94, 0.22)' : 'rgba(239, 68, 68, 0.22)';
+              ctx.fill();
+              ctx.fillStyle = row.highlight === 'green' ? '#4ade80' : '#f87171';
+              ctx.font = `700 10px ${fontSans}`;
+              ctx.textAlign = 'center';
+              ctx.fillText(row.tag, tagX + 27, rowY + 21);
+            }
+
+            // 目標數值
+            ctx.textAlign = 'right';
+            ctx.font = row.highlight ? `800 16px ${fontSans}` : `700 15px ${fontSans}`;
+            ctx.fillStyle =
+              row.highlight === 'green'
+                ? '#22c55e'
+                : row.highlight === 'red'
+                ? '#ef4444'
+                : '#f8fafc';
+            ctx.fillText(formatDisplay(row.value), rx + rw - 14, rowY + 24);
+
+            rowY += 42;
+          });
+
+          curY += cardH + 14;
+        });
+
+        // 6. 頁尾浮水印
+        ctx.fillStyle = '#475569';
+        ctx.font = `500 11px ${fontSans}`;
+        ctx.textAlign = 'center';
+        ctx.fillText('強哥小工具｜N字攻擊目標 ‧ 僅供技術分析參考', width / 2, height - 18);
+
+        // 匯出 PNG DataURL 與 Blob
+        const dataUrl = canvas.toDataURL('image/png');
+        const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+        const modeLabel = isUp ? '上N攻擊' : '下N攻擊';
+        const filename = `強哥小工具_${modeLabel}_${formatNumber(H)}-${formatNumber(L)}.png`;
+
+        latestCapture = { dataUrl, blob, filename };
+        el.screenshotPreviewImg.src = dataUrl;
+
+        // 偵測 Web Share API (支援檔案分享) 與 ClipboardItem 支援度
+        let canShareFile = false;
+        try {
+          if (blob && navigator.canShare) {
+            const testFile = new File([blob], filename, { type: 'image/png' });
+            canShareFile = navigator.canShare({ files: [testFile] });
+          }
+        } catch (e) {
+          canShareFile = false;
+        }
+
+        const canCopyImage =
+          typeof ClipboardItem !== 'undefined' &&
+          navigator.clipboard &&
+          typeof navigator.clipboard.write === 'function';
+
+        el.btnShareImg.classList.toggle('hidden', !canShareFile);
+        el.btnCopyImg.classList.toggle('hidden', !canCopyImage);
+
+        // 若沒有分享與複製按鈕，讓下載按鈕滿寬
+        if (!canShareFile && !canCopyImage) {
+          el.btnDownloadImg.classList.add('col-span-2');
+        } else {
+          el.btnDownloadImg.classList.remove('col-span-2');
+        }
+
+        el.screenshotModal.classList.remove('hidden');
+      }
+
+      // 關閉截圖預覽彈窗
+      function closeScreenshotModal() {
+        el.screenshotModal.classList.add('hidden');
+      }
+
+      // 綁定截圖相關事件
+      el.btnScreenshot.addEventListener('click', generateReportImage);
+      el.btnHeaderScreenshot.addEventListener('click', generateReportImage);
+      el.btnCloseModal.addEventListener('click', closeScreenshotModal);
+      el.screenshotModal.addEventListener('click', (e) => {
+        if (e.target === el.screenshotModal) closeScreenshotModal();
+      });
+
+      // 下載圖片
+      el.btnDownloadImg.addEventListener('click', () => {
+        if (!latestCapture) return;
+        const a = document.createElement('a');
+        a.href = latestCapture.dataUrl;
+        a.download = latestCapture.filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        showToast('圖片已開始下載');
+      });
+
+      // 系統原生分享圖片 (LINE / 相簿 / AirDrop)
+      el.btnShareImg.addEventListener('click', async () => {
+        if (!latestCapture || !latestCapture.blob) return;
+        try {
+          const file = new File([latestCapture.blob], latestCapture.filename, { type: 'image/png' });
+          await navigator.share({
+            title: '強哥小工具｜N字攻擊目標',
+            files: [file],
+          });
+        } catch (err) {
+          if (err && err.name !== 'AbortError') {
+            showToast('分享失敗，請改用長按或下載圖片');
+          }
+        }
+      });
+
+      // 複製圖片至剪貼簿
+      el.btnCopyImg.addEventListener('click', async () => {
+        if (!latestCapture || !latestCapture.blob) return;
+        try {
+          await navigator.clipboard.write([
+            new ClipboardItem({ 'image/png': latestCapture.blob }),
+          ]);
+          showToast('圖片已複製到剪貼簿');
+        } catch (err) {
+          showToast('此瀏覽器不支援複製圖片，請改用下載或長按');
+        }
+      });
+
+      // 事件綁定：點擊單一結果列複製數值
+      el.resultsContainer.addEventListener('click', (e) => {
+        const rowBtn = e.target.closest('.result-row');
+        if (!rowBtn) return;
+        const val = rowBtn.dataset.copy;
+        const ratio = rowBtn.dataset.ratio;
+        if (val) {
+          copyToClipboard(val, `已複製 ${ratio}：${val}`);
+        }
+      });
+
+      // 事件綁定：一鍵複製全部結果
+      el.btnCopyAll.addEventListener('click', () => {
+        const currentInputs = state[state.mode];
+        const H = parseInput(currentInputs.high);
+        const L = parseInput(currentInputs.low);
+        if (!Number.isFinite(H) || !Number.isFinite(L) || H <= L) {
+          showToast('請先輸入有效的前高與前低');
+          return;
+        }
+
+        const modeTitle = state.mode === 'up' ? '📈 上N攻擊' : '📉 下N攻擊';
+        const sections = calculateResults(state.mode, H, L);
+        const lines = [
+          `【強哥小工具｜${modeTitle}】`,
+          `前高：${formatNumber(H)}｜前低：${formatNumber(L)}｜點差：${formatNumber(H - L)}`,
+          '',
+        ];
+
+        sections.forEach((sec) => {
+          lines.push(`▼ ${sec.title}`);
+          sec.rows.forEach((row) => {
+            const mark = row.highlight === 'green' ? ' 🟢' : row.highlight === 'red' ? ' 🔴' : '';
+            lines.push(`${row.ratio.padEnd(10, ' ')} : ${formatNumber(row.value)}${mark}`);
+          });
+          lines.push('');
+        });
+
+        copyToClipboard(lines.join('\n').trim(), '已複製全部計算結果');
+      });
+
+      // 初始渲染
+      render();
+    })();
+  </script>
+</body>
+</html>
